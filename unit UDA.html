@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pengurusan Data & Aduan JPNS</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Fonts: Noto Sans for professional look -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+        }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 100%; 
+            height: 300px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .truncate-2-lines {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .animate-pulse-urgent {
+            animation: pulse-red 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- 1. SIDEBAR NAVIGATION -->
+    <aside class="w-full md:w-64 bg-slate-900 text-white flex-shrink-0 flex flex-col justify-between h-auto md:h-full z-20">
+        <div>
+            <div class="p-6 flex items-center space-x-3 border-b border-slate-800">
+                <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-xl font-bold">
+                    JP
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight">e-Aduan JPNS</h1>
+                    <p class="text-xs text-slate-400">Sektor Perancangan dan Pengurusan PPD</p>
+                </div>
+            </div>
+
+            <nav class="mt-6 px-4 space-y-2">
+                <button onclick="switchView('dashboard')" id="nav-dashboard" class="w-full flex items-center space-x-3 px-4 py-3 bg-blue-800 rounded-lg text-white transition-all shadow-md">
+                    <span class="text-lg">📊</span>
+                    <span class="font-medium">Dashboard Utama</span>
+                </button>
+                <button onclick="switchView('list')" id="nav-list" class="w-full flex items-center space-x-3 px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-all">
+                    <span class="text-lg">📋</span>
+                    <span class="font-medium">Senarai Aduan</span>
+                    <span id="badge-count" class="ml-auto bg-red-600 text-xs py-0.5 px-2 rounded-full hidden">0</span>
+                </button>
+                <button onclick="alert('Ciri Laporan dalam pembangunan')" class="w-full flex items-center space-x-3 px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-all">
+                    <span class="text-lg">📑</span>
+                    <span class="font-medium">Laporan Statistik</span>
+                </button>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-slate-800">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs">UA</div>
+                <div>
+                    <p class="text-sm font-medium">Unit Data dan Aduan</p>
+                    <p class="text-xs text-slate-500">Admin Negeri</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 2. MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50 relative">
+        
+        <!-- Header Mobile Only -->
+        <div class="md:hidden bg-slate-900 text-white p-4 flex justify-between items-center">
+            <span class="font-bold">e-Aduan JPNS</span>
+            <button class="text-2xl">☰</button>
+        </div>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 space-y-8" id="main-scroll">
+            
+            <!-- Context & Intro -->
+            <div class="bg-white p-6 rounded-xl border-l-4 border-blue-600 shadow-sm">
+                <h2 class="text-xl font-bold text-slate-900 mb-2">Selamat Datang ke e-Aduan JPNS</h2>
+                <p class="text-slate-600 text-sm md:text-base">
+                    Sistem ini direka khusus untuk <strong>Unit Data dan Aduan, Sektor Perancangan & Pengurusan PPD</strong> bagi memantau status aduan di seluruh negeri Sarawak.
+                    Aplikasi ini menggunakan <strong>Priority Score</strong> untuk mengenalpasti kes kritikal secara automatik berdasarkan tahap keseriusan dan tempoh masa aduan tertunggak.
+                </p>
+            </div>
+
+            <!-- VIEW: DASHBOARD -->
+            <div id="view-dashboard" class="space-y-8 fade-in-section">
+                
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Total -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between h-32 relative overflow-hidden group hover:shadow-md transition">
+                        <div class="absolute right-0 top-0 p-4 opacity-10 text-6xl group-hover:scale-110 transition">📂</div>
+                        <div>
+                            <p class="text-slate-500 font-medium text-sm uppercase tracking-wide">Jumlah Aduan (2025)</p>
+                            <h3 class="text-3xl font-bold text-slate-900 mt-1" id="kpi-total">0</h3>
+                        </div>
+                        <div class="mt-2 text-xs text-green-600 font-medium">
+                            ⬆ 12% dari bulan lepas
+                        </div>
+                    </div>
+
+                    <!-- Pending (Critical KPI) -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between h-32 border-b-4 border-red-500 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 p-4 opacity-10 text-6xl text-red-600">⏳</div>
+                        <div>
+                            <p class="text-slate-500 font-medium text-sm uppercase tracking-wide">Belum Selesai</p>
+                            <h3 class="text-3xl font-bold text-red-600 mt-1" id="kpi-pending">0</h3>
+                        </div>
+                        <div class="mt-2 text-xs text-red-600 font-bold bg-red-50 inline-block px-2 py-1 rounded">
+                            <span id="kpi-overdue">0</span> Kes Tertunggak > 14 Hari
+                        </div>
+                    </div>
+
+                    <!-- In Progress -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between h-32 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 p-4 opacity-10 text-6xl text-yellow-600">⚙️</div>
+                        <div>
+                            <p class="text-slate-500 font-medium text-sm uppercase tracking-wide">Dalam Tindakan</p>
+                            <h3 class="text-3xl font-bold text-yellow-600 mt-1" id="kpi-progress">0</h3>
+                        </div>
+                        <div class="mt-2 text-xs text-slate-400">
+                            Sedang disiasat oleh PPD
+                        </div>
+                    </div>
+
+                    <!-- Resolved -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between h-32 relative overflow-hidden">
+                        <div class="absolute right-0 top-0 p-4 opacity-10 text-6xl text-green-600">✅</div>
+                        <div>
+                            <p class="text-slate-500 font-medium text-sm uppercase tracking-wide">Selesai</p>
+                            <h3 class="text-3xl font-bold text-green-600 mt-1" id="kpi-resolved">0</h3>
+                        </div>
+                        <div class="mt-2 text-xs text-green-600">
+                            Kadar Penyelesaian: <span id="kpi-rate">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- Main Chart: Trend over time -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 lg:col-span-2">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="font-bold text-slate-800 text-lg">📈 Trend Penerimaan Aduan (2024)</h3>
+                            <select id="chart-filter-ppd" class="bg-slate-100 border-none text-xs rounded px-3 py-1 cursor-pointer hover:bg-slate-200">
+                                <option value="All">Semua PPD</option>
+                                <option value="Kuching">PPD Kuching</option>
+                                <option value="Sibu">PPD Sibu</option>
+                                <option value="Miri">PPD Miri</option>
+                            </select>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                        <p class="mt-4 text-xs text-slate-400 italic text-center">Data menunjukkan peningkatan aduan infrastruktur pada permulaan sesi persekolahan.</p>
+                    </div>
+
+                    <!-- Secondary Chart: Category Breakdown -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold text-slate-800 text-lg mb-6">📌 Pecahan Kategori</h3>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                        <div class="mt-4 space-y-2">
+                            <div class="flex justify-between text-sm">
+                                <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-blue-500 mr-2"></span>Infrastruktur</span>
+                                <span class="font-bold text-slate-700">45%</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-teal-400 mr-2"></span>Perjawatan</span>
+                                <span class="font-bold text-slate-700">25%</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-yellow-400 mr-2"></span>Disiplin</span>
+                                <span class="font-bold text-slate-700">20%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tertiary Chart: PPD Comparison -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-800 text-lg mb-6">🏢 Taburan Aduan Mengikut PPD (Top 10)</h3>
+                    <div class="chart-container">
+                        <canvas id="ppdChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: LIST (OPERATIONAL) -->
+            <div id="view-list" class="space-y-6 hidden fade-in-section">
+                
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Senarai Aduan Aktif</h2>
+                        <p class="text-xs text-slate-500">Disusun mengikut Skor Prioriti (Keseriusan + Tempoh Masa)</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 w-full md:w-auto">
+                        <input type="text" id="searchInput" placeholder="🔍 Cari ID, Sekolah, Tajuk..." class="bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-grow md:flex-grow-0">
+                        <select id="filterStatus" class="bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="All">Semua Status</option>
+                            <option value="Pending">🔴 Belum Selesai</option>
+                            <option value="In Progress">🟡 Dalam Tindakan</option>
+                            <option value="Resolved">🟢 Selesai</option>
+                        </select>
+                        <button onclick="openModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm flex items-center">
+                            <span class="mr-2">➕</span> Daftar Aduan
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200" id="aduanTable">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider cursor-pointer hover:text-slate-700">Skor Prioriti</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">ID / Tarikh</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Perkara & Sekolah</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">PPD</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Tindakan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-slate-200 text-sm" id="tableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-center">
+                        <button class="text-xs text-blue-600 font-medium hover:underline">Muatkan Lebih Banyak...</button>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <div id="aduanModal" class="fixed inset-0 z-50 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity opacity-0">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform transition-all scale-95" id="modalContent">
+            <div class="flex justify-between items-center p-6 border-b border-slate-100">
+                <h3 class="text-lg font-bold text-slate-900">Daftar Aduan Baru</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-red-500 text-xl font-bold">&times;</button>
+            </div>
+            <form id="aduanForm" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Tajuk Aduan</label>
+                    <input type="text" id="inputTajuk" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Cth: Bumbung Kantin Bocor">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">PPD</label>
+                        <select id="inputPPD" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option>PPD Kuching</option>
+                            <option>PPD Padawan</option>
+                            <option>PPD Sibu</option>
+                            <option>PPD Miri</option>
+                            <option>PPD Baram</option>
+                            <option>PPD Kapit</option>
+                            <option>PPD Bintulu</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Kategori</label>
+                        <select id="inputKategori" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="Infrastruktur">Infrastruktur</option>
+                            <option value="Perjawatan">Perjawatan</option>
+                            <option value="Disiplin">Disiplin</option>
+                            <option value="ICT">ICT</option>
+                            <option value="Pengurusan">Pengurusan</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Tahap Kritikal (Severity)</label>
+                    <div class="flex space-x-4 mt-2">
+                        <label class="flex items-center space-x-2 cursor-pointer p-2 rounded border border-slate-200 hover:bg-slate-50 flex-1 justify-center">
+                            <input type="radio" name="severity" value="Low" class="text-green-600 focus:ring-green-500">
+                            <span class="text-xs font-bold text-green-700">Rendah</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer p-2 rounded border border-slate-200 hover:bg-slate-50 flex-1 justify-center">
+                            <input type="radio" name="severity" value="Medium" checked class="text-yellow-600 focus:ring-yellow-500">
+                            <span class="text-xs font-bold text-yellow-700">Sederhana</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer p-2 rounded border border-slate-200 hover:bg-red-50 flex-1 justify-center">
+                            <input type="radio" name="severity" value="High" class="text-red-600 focus:ring-red-500">
+                            <span class="text-xs font-bold text-red-700">Tinggi</span>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Keterangan</label>
+                    <textarea id="inputDesc" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Perincian masalah..."></textarea>
+                </div>
+                <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-3 rounded-lg shadow-md transition transform active:scale-95">
+                    Simpan Aduan
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const PPD_LIST = ['Kuching', 'Padawan', 'Bau', 'Lundu', 'Samarahan', 'Serian', 'Simunjan', 'Sri Aman', 'Lubok Antu', 'Betong', 'Saratok', 'Sarikei', 'Meradong', 'Sibu', 'Kanowit', 'Selangau', 'Mukah', 'Dalat', 'Daro', 'Kapit', 'Song', 'Belaga', 'Bintulu', 'TataU', 'Miri', 'Subis', 'Baram', 'Limbang', 'Lawas'];
+        const CATEGORIES = ['Infrastruktur', 'Perjawatan', 'Disiplin', 'ICT', 'Pengurusan'];
+        const SEVERITY = { 'Low': 1, 'Medium': 3, 'High': 5 };
+
+        let complaints = [
+            { id: 'ADU-24-101', title: 'Bumbung Blok B Runtuh', school: 'SK Ulu Baram', ppd: 'Baram', category: 'Infrastruktur', severity: 'High', date: '2024-10-15', status: 'Pending', desc: 'Merbahaya kepada murid. Perlu tindakan segera.' },
+            { id: 'ADU-24-102', title: 'Kekurangan Guru Matematik', school: 'SMK Rosli Dhoby', ppd: 'Sibu', category: 'Perjawatan', severity: 'Medium', date: '2024-11-20', status: 'In Progress', desc: 'Kekurangan 2 orang guru opsyen.' },
+            { id: 'ADU-24-103', title: 'Gangguan Capaian Internet', school: 'SK St. Patrick', ppd: 'Kuching', category: 'ICT', severity: 'Low', date: '2024-12-01', status: 'Pending', desc: '1BestariNet tidak berfungsi sejak 3 hari.' },
+            { id: 'ADU-24-104', title: 'Kes Buli di Asrama', school: 'SMK Agama Miri', ppd: 'Miri', category: 'Disiplin', severity: 'High', date: '2024-12-05', status: 'Resolved', desc: 'Disiasat dan selesai.' },
+            { id: 'ADU-24-105', title: 'Bekalan Air Keruh', school: 'SK Nanga Merit', ppd: 'Kapit', category: 'Infrastruktur', severity: 'High', date: '2024-11-01', status: 'Pending', desc: 'Sumber air bukit tercemar akibat pembalakan.' },
+            { id: 'ADU-24-106', title: 'Tuntutan Perjalanan Lewat', school: 'PPD Bintulu', ppd: 'Bintulu', category: 'Pengurusan', severity: 'Low', date: '2024-11-25', status: 'In Progress', desc: 'Claim bulan September belum masuk.' },
+            { id: 'ADU-24-107', title: 'Dinding Retak', school: 'SK Matang', ppd: 'Padawan', category: 'Infrastruktur', severity: 'Medium', date: '2024-11-15', status: 'Pending', desc: 'Retakan semakin besar.' },
+            { id: 'ADU-24-108', title: 'Wad Asrama Tidak Kondusif', school: 'SMK Belaga', ppd: 'Belaga', category: 'Infrastruktur', severity: 'High', date: '2024-11-10', status: 'Pending', desc: 'Kipas siling rosak, panas melampau.' },
+            { id: 'ADU-24-109', title: 'Guru Besar Tidak Hadir', school: 'SK Pedalaman X', ppd: 'Song', category: 'Perjawatan', severity: 'High', date: '2024-12-02', status: 'In Progress', desc: 'Laporan kehadiran meragukan.' },
+            { id: 'ADU-24-110', title: 'PC Makmal Rosak', school: 'SMK Green Road', ppd: 'Kuching', category: 'ICT', severity: 'Low', date: '2024-12-06', status: 'Resolved', desc: 'Sudah dibaiki oleh vendor.' }
+        ];
+
+        function calculatePriority(item) {
+            if (item.status === 'Resolved') return 0; // Resolved cases have 0 priority
+
+            const today = new Date();
+            const reportDate = new Date(item.date);
+            const diffTime = Math.abs(today - reportDate);
+            const daysOpen = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            const severityVal = SEVERITY[item.severity] || 1;
+            // Weighing severity heavily (Squared) to ensure critical issues jump queue
+            const score = (Math.pow(severityVal, 2)) + daysOpen; 
+            
+            return { score, daysOpen };
+        }
+
+        function getStatusColor(status) {
+            if(status === 'Pending') return 'bg-red-100 text-red-800 border-red-200';
+            if(status === 'In Progress') return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+            return 'bg-green-100 text-green-800 border-green-200';
+        }
+
+        function renderKPIs() {
+            const total = complaints.length;
+            const pending = complaints.filter(c => c.status === 'Pending').length;
+            const progress = complaints.filter(c => c.status === 'In Progress').length;
+            const resolved = complaints.filter(c => c.status === 'Resolved').length;
+            const overdue = complaints.filter(c => {
+                const { daysOpen } = calculatePriority(c);
+                return c.status === 'Pending' && daysOpen > 14;
+            }).length;
+
+            const rate = total > 0 ? Math.round((resolved/total)*100) : 0;
+
+            document.getElementById('kpi-total').innerText = total;
+            document.getElementById('kpi-pending').innerText = pending;
+            document.getElementById('kpi-progress').innerText = progress;
+            document.getElementById('kpi-resolved').innerText = resolved;
+            document.getElementById('kpi-overdue').innerText = overdue;
+            document.getElementById('kpi-rate').innerText = rate + '%';
+ 
+            const badge = document.getElementById('badge-count');
+            if(pending > 0) {
+                badge.innerText = pending;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const searchVal = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('filterStatus').value;
+
+            tbody.innerHTML = '';
+
+            // Filter
+            let filtered = complaints.filter(c => {
+                const matchesSearch = c.title.toLowerCase().includes(searchVal) || c.id.toLowerCase().includes(searchVal) || c.school.toLowerCase().includes(searchVal);
+                const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
+                return matchesSearch && matchesStatus;
+            });
+
+            filtered.sort((a, b) => calculatePriority(b).score - calculatePriority(a).score);
+
+            filtered.forEach(item => {
+                const { score, daysOpen } = calculatePriority(item);
+                const statusClass = getStatusColor(item.status);
+                
+                let priorityBadge = '';
+                if (score > 25) priorityBadge = `<div class="w-8 h-8 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-xs animate-pulse-urgent shadow-lg border-2 border-white">${score}</div>`;
+                else if (score > 10) priorityBadge = `<div class="w-8 h-8 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-xs border border-orange-200">${score}</div>`;
+                else priorityBadge = `<div class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs border border-slate-200">${score}</div>`;
+
+                const row = `
+                    <tr class="hover:bg-slate-50 transition border-b border-slate-100 last:border-0">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="flex items-center space-x-2">
+                                ${priorityBadge}
+                                ${daysOpen > 0 && item.status !== 'Resolved' ? `<span class="text-xs text-slate-400">(${daysOpen} hari)</span>` : ''}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm font-bold text-blue-700">${item.id}</div>
+                            <div class="text-xs text-slate-500">${item.date}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="text-sm font-medium text-slate-900">${item.title}</div>
+                            <div class="text-xs text-slate-500 font-semibold">${item.school}</div>
+                            <div class="text-xs text-slate-400 truncate-2-lines mt-1">${item.desc}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm text-slate-700">${item.ppd}</div>
+                            <div class="text-xs text-slate-400">${item.category}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full border ${statusClass}">
+                                ${item.status === 'Resolved' ? 'Selesai' : item.status === 'In Progress' ? 'Dalam Tindakan' : 'Belum Selesai'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button class="text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded transition">Lihat</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        let trendChartCtx, categoryChartCtx, ppdChartCtx;
+
+        function initCharts() {
+            // 1. Trend Line Chart
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            trendChartCtx = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'],
+                    datasets: [{
+                        label: 'Bilangan Aduan',
+                        data: [12, 19, 15, 8, 10, 14, 20, 25, 18, 12, 22, 30], // Mock trend
+                        borderColor: '#2563eb', // Blue 600
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#ffffff',
+                        pointBorderColor: '#2563eb',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { 
+                            backgroundColor: '#1e293b',
+                            padding: 12,
+                            titleFont: { family: 'Noto Sans' },
+                            bodyFont: { family: 'Noto Sans' }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { borderDash: [2, 2] } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 2. Category Doughnut Chart
+            const ctxCat = document.getElementById('categoryChart').getContext('2d');
+            
+            // Calculate
+            const catCounts = {};
+            complaints.forEach(c => { catCounts[c.category] = (catCounts[c.category] || 0) + 1; });
+            
+            categoryChartCtx = new Chart(ctxCat, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(catCounts),
+                    datasets: [{
+                        data: Object.values(catCounts),
+                        backgroundColor: ['#3b82f6', '#14b8a6', '#eab308', '#6366f1', '#f43f5e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8 } }
+                    }
+                }
+            });
+
+            // 3. PPD Bar Chart
+            const ctxPPD = document.getElementById('ppdChart').getContext('2d');
+            
+            // PPD data
+            const ppdCounts = {};
+            complaints.forEach(c => { ppdCounts[c.ppd] = (ppdCounts[c.ppd] || 0) + 1; });
+            // Sort top 10
+            const sortedPPD = Object.entries(ppdCounts).sort((a,b) => b[1] - a[1]).slice(0, 10);
+
+            ppdChartCtx = new Chart(ctxPPD, {
+                type: 'bar',
+                data: {
+                    labels: sortedPPD.map(i => 'PPD ' + i[0]),
+                    datasets: [{
+                        label: 'Jumlah Aduan',
+                        data: sortedPPD.map(i => i[1]),
+                        backgroundColor: '#64748b',
+                        borderRadius: 4,
+                        hoverBackgroundColor: '#1e40af'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function switchView(viewName) {
+            // Hide all views
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-list').classList.add('hidden');
+            
+            // Reset Nav Styles
+            document.getElementById('nav-dashboard').className = "w-full flex items-center space-x-3 px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-all";
+            document.getElementById('nav-list').className = "w-full flex items-center space-x-3 px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-all";
+
+            // Show selected
+            if (viewName === 'dashboard') {
+                document.getElementById('view-dashboard').classList.remove('hidden');
+                document.getElementById('nav-dashboard').className = "w-full flex items-center space-x-3 px-4 py-3 bg-blue-800 rounded-lg text-white transition-all shadow-md";
+                // Re-render charts to fix canvas resize issues
+                // (Optional optimisation: only if window resized)
+            } else {
+                document.getElementById('view-list').classList.remove('hidden');
+                document.getElementById('nav-list').className = "w-full flex items-center space-x-3 px-4 py-3 bg-blue-800 rounded-lg text-white transition-all shadow-md";
+                renderTable(); // Refresh table
+            }
+        }
+
+        // Modal Logic
+        const modal = document.getElementById('aduanModal');
+        const modalContent = document.getElementById('modalContent');
+
+        function openModal() {
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            modal.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // Add Complaint Logic
+        document.getElementById('aduanForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Get values
+            const title = document.getElementById('inputTajuk').value;
+            const ppd = document.getElementById('inputPPD').value; // Contains "PPD " prefix maybe?
+            const cleanPPD = ppd.replace('PPD ', '');
+            const cat = document.getElementById('inputKategori').value;
+            const severity = document.querySelector('input[name="severity"]:checked').value;
+            const desc = document.getElementById('inputDesc').value;
+
+            const newId = 'ADU-24-' + (111 + Math.floor(Math.random() * 100));
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            // Add to array
+            complaints.unshift({
+                id: newId,
+                title: title,
+                school: 'Sekolah Baru', // Mock
+                ppd: cleanPPD,
+                category: cat,
+                severity: severity,
+                date: todayStr,
+                status: 'Pending',
+                desc: desc
+            });
+
+            // UI Feedback
+            alert(`Aduan ${newId} berjaya didaftarkan. Skor Prioriti akan dikira automatik.`);
+            closeModal();
+            document.getElementById('aduanForm').reset();
+            
+            // Refresh
+            renderKPIs();
+            renderTable();
+            // Note: Charts update requires destroying and recreating in this simple setup, 
+            // but for SPA we usually just push data. For this single file, let's keep it simple.
+            // A page reload or sophisticated update function would be next step.
+        });
+
+        // Search/Filter Listeners
+        document.getElementById('searchInput').addEventListener('keyup', renderTable);
+        document.getElementById('filterStatus').addEventListener('change', renderTable);
+
+        // --- INITIALIZATION ---
+        window.onload = function() {
+            renderKPIs();
+            initCharts();
+            renderTable();
+        };
+
+    </script>
+</body>
+</html>
